@@ -1,6 +1,6 @@
 {
   "name": "aviation-slot-telex-sdk",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Zero-dependency clean-room TypeScript/JavaScript parser, validator, and formatter for aviation airport slot & schedule coordination telexes (SCR, SMA, SIR, SAQ, SHL, SAL, GCR).",
   "license": "MIT",
   "type": "module",

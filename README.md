@@ -19,7 +19,7 @@ Most open-source aviation repositories on GitHub focus on ADS-B flight tracking 
 - **Multi-Message Telex Parsing:** Parses turnaround (`arr + dep`), single-leg arrival, single-leg departure, and short query lines across `SCR`, `SMA`, `SIR`, `SAQ`, `SHL`, `SAL`, `WCR`, `WMA`, `WSH`, `WIR`, and General/Business Aviation `GCR` messages.
 - **Strict Header & Footer Isolation:** Cleanly separates `/REF` IDs, `REYT` references, `SI` supplementary remarks, and `GI` signatures so free-text footers never create phantom movements.
 - **Over-Midnight & Split-Overnight Chronology:** Handles `+1` / `+2` midnight indicators, winter-season year-wrap (`NOV/DEC` → `JAN/FEB/MAR`), and consecutive arrival/departure split-overnight ground-time checks.
-- **Configurable Aerodrome Infrastructure Validation:** Optional per-airport `RunwayProfile` checks for Minimum Turnaround Time (`MCT`), runway length/width, wingspan limits, and `ACN/PCN` pavement overload tolerances (`10%` rigid `/R/`, `5%` flexible `/F/`).
+- **Configurable Aerodrome Infrastructure Validation:** Optional per-airport `RunwayProfile` checks for Minimum Turnaround Time (`MCT`), runway length/width, wingspan limits, and `ACN/PCN` pavement overload tolerances (`10%` rigid `/R/`, `5%` flexible `/F/`). Built-in catalog ACN figures are nominal illustrative references; pass exact station/aircraft ACN/ACR rules via `mctRules` for real evaluations.
 - **Telex Serializer (`formatSlotTelex`):** Generates clean formatted coordination telexes from structured JSON objects.
 - **Interactive Browser Playground (`demo/index.html`):** Ready for 1-click **GitHub Pages** hosting with zero server setup.
 
@@ -35,7 +35,7 @@ aviation-slot-telex-sdk/
 ├── bin/slot-telex.mjs                   # Command-Line Interface (CLI)
 ├── demo/index.html                      # Standalone Interactive Live Playground (GitHub Pages ready)
 ├── examples/sample_scr.txt              # Synthetic sample SCR coordination telex
-├── tests/run_tests.mjs                  # 12 automated synthetic unit test suites
+├── tests/run_tests.mjs                  # 18 automated synthetic unit test suites
 ├── tests/security_sanitization_audit.mjs# Automated zero-leak data hygiene gate
 ├── NOTICE_AND_DISCLAIMER.md             # Legal, trademark & operational safety disclaimers (EN/AR)
 ├── SECURITY.md                          # Public issue data-hygiene policy
@@ -105,7 +105,9 @@ node ./bin/slot-telex.mjs parse ./examples/sample_scr.txt --pcn 80/F/B/W/T --rwy
 
 ## Live Interactive Demo (GitHub Pages)
 
-Open [`demo/index.html`](./demo/index.html) directly in any modern browser, or enable **GitHub Pages** (`Settings → Pages → Deploy from branch → / (root)`) to give visitors a live interactive telex parser & validator at `https://<your-username>.github.io/<repo-name>/demo/`.
+Try it live in your browser: https://ashrafadelfarouckmorcy.github.io/aviation-slot-telex-sdk/demo/
+
+Or open [`demo/index.html`](./demo/index.html) directly offline in any modern browser.
 
 ---
 

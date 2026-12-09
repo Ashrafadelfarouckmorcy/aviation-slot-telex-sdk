@@ -311,17 +311,40 @@ export function getSlotMessageTypeInfo(codeRaw: string): SlotMessageTypeInfo {
   );
 }
 
+/**
+ * Nominal illustrative reference aircraft catalog (MCT, wingspan, runway length, nominal ACN).
+ * Note: Real ICAO ACN/ACR values depend on MTOW, pavement type (Flexible/Rigid), and subgrade (A/B/C/D).
+ * Supply airport- and aircraft-specific values via `SlotEngineConfig.mctRules` for real evaluations.
+ */
 export const ReferenceAircraftCatalog: Record<
   string,
   { mct: number; category: string; acn: number; minRunwayLength: number; wingspan: number }
 > = {
   '319': { mct: 40, category: 'Narrow', acn: 38, minRunwayLength: 2000, wingspan: 35.8 },
   '320': { mct: 40, category: 'Narrow', acn: 39, minRunwayLength: 2100, wingspan: 35.8 },
+  '32N': { mct: 40, category: 'Narrow', acn: 41, minRunwayLength: 2100, wingspan: 35.8 },
   '321': { mct: 45, category: 'Narrow', acn: 43, minRunwayLength: 2200, wingspan: 35.8 },
   '32Q': { mct: 45, category: 'Narrow', acn: 43, minRunwayLength: 2200, wingspan: 35.8 },
+  '32X': { mct: 45, category: 'Narrow', acn: 47, minRunwayLength: 2300, wingspan: 35.8 },
+  '223': { mct: 35, category: 'Narrow', acn: 33, minRunwayLength: 1900, wingspan: 35.1 },
+  'BCS3': { mct: 35, category: 'Narrow', acn: 33, minRunwayLength: 1900, wingspan: 35.1 },
   '737': { mct: 40, category: 'Narrow', acn: 40, minRunwayLength: 2300, wingspan: 35.8 },
   '738': { mct: 40, category: 'Narrow', acn: 40, minRunwayLength: 2300, wingspan: 35.8 },
   '73H': { mct: 40, category: 'Narrow', acn: 40, minRunwayLength: 2300, wingspan: 35.8 },
+  '73M': { mct: 40, category: 'Narrow', acn: 44, minRunwayLength: 2350, wingspan: 35.9 },
+  '7M8': { mct: 40, category: 'Narrow', acn: 44, minRunwayLength: 2350, wingspan: 35.9 },
+  '7M9': { mct: 45, category: 'Narrow', acn: 46, minRunwayLength: 2450, wingspan: 35.9 },
+  'E90': { mct: 35, category: 'Regional', acn: 26, minRunwayLength: 1850, wingspan: 28.72 },
+  'E190': { mct: 35, category: 'Regional', acn: 26, minRunwayLength: 1850, wingspan: 28.72 },
+  'E95': { mct: 35, category: 'Regional', acn: 28, minRunwayLength: 1950, wingspan: 28.72 },
+  'E195': { mct: 35, category: 'Regional', acn: 28, minRunwayLength: 1950, wingspan: 28.72 },
+  'AT4': { mct: 25, category: 'Regional', acn: 11, minRunwayLength: 1200, wingspan: 24.57 },
+  'AT7': { mct: 25, category: 'Regional', acn: 13, minRunwayLength: 1350, wingspan: 27.05 },
+  'AT76': { mct: 25, category: 'Regional', acn: 13, minRunwayLength: 1350, wingspan: 27.05 },
+  'CR9': { mct: 30, category: 'Regional', acn: 22, minRunwayLength: 1800, wingspan: 24.85 },
+  'CRJ9': { mct: 30, category: 'Regional', acn: 22, minRunwayLength: 1800, wingspan: 24.85 },
+  'DH8': { mct: 25, category: 'Regional', acn: 16, minRunwayLength: 1425, wingspan: 28.4 },
+  'DH8D': { mct: 25, category: 'Regional', acn: 16, minRunwayLength: 1425, wingspan: 28.4 },
   '330': { mct: 60, category: 'Wide', acn: 65, minRunwayLength: 2500, wingspan: 60.3 },
   '332': { mct: 60, category: 'Wide', acn: 63, minRunwayLength: 2500, wingspan: 60.3 },
   '333': { mct: 60, category: 'Wide', acn: 65, minRunwayLength: 2500, wingspan: 60.3 },
@@ -380,11 +403,14 @@ export class AviationSlotEngine {
     minRunwayLength: number;
     wingspan: number;
   } {
-    const typeUpper = (acType || 'DEFAULT').toUpperCase();
+    const typeUpper = (acType || 'DEFAULT').trim().toUpperCase();
     const acKey =
-      Object.keys(ReferenceAircraftCatalog).find(
-        (k) => k !== 'DEFAULT' && typeUpper.includes(k.toUpperCase())
-      ) || 'DEFAULT';
+      (typeUpper in ReferenceAircraftCatalog && typeUpper !== 'DEFAULT' ? typeUpper : '') ||
+      Object.keys(ReferenceAircraftCatalog)
+        .filter((k) => k !== 'DEFAULT')
+        .sort((a, b) => b.length - a.length)
+        .find((k) => typeUpper.includes(k.toUpperCase())) ||
+      'DEFAULT';
     const acProfile = ReferenceAircraftCatalog[acKey];
 
     if (this.mctRules && this.mctRules.length > 0) {
@@ -444,18 +470,37 @@ export class AviationSlotEngine {
     return this.parseLine(dataLine, txt);
   }
 
+  private _normalizeDaysMaskInLine(rawLine: string): string {
+    if (!rawLine) return '';
+    // If line already has a contiguous 7-digit days mask after a date token, keep untouched
+    if (/\b\d{2}[A-Z]{3}\s*(?:\d{2}[A-Z]{3})?\s+\d{7}\b/.test(rawLine)) return rawLine;
+    // Handle SSIM space-padded 7-char days-of-op masks (e.g. "25OCT27MAR 1 3 5   180320" or "25OCT27MAR  2 4 6  180320")
+    return rawLine.replace(
+      /(\b\d{2}(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)(?:\s*\d{2}(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC))? )([0-7._ -]{7})(?=\s+(?:\d{3}[A-Z0-9]{3,4}|[A-Z0-9]{3,4}\d{3})\b)/,
+      (full, prefix: string, mask: string) => {
+        if (!/[1-7]/.test(mask)) return full;
+        const normalized = mask.replace(/[ ._ -]/g, '0');
+        return `${prefix}${normalized}`;
+      }
+    );
+  }
+
   parseLine(line: string, rawTextForHeader: string): ParsedSlotData {
     const txt = (rawTextForHeader || '').toUpperCase().replace(/\r/g, '');
-    const lineTxt = (line || '').toUpperCase().trim();
+    const lineTxt = this._normalizeDaysMaskInLine((line || '').toUpperCase().trim());
 
     const msgTypeMatch = txt.match(/^(SCR|SMA|SIR|SAQ|SHL|SAL|WSH|WCR|WMA|WIR|GCR)\b/m);
     const msgType: SlotMessageType = msgTypeMatch ? (msgTypeMatch[1].toUpperCase() as SlotMessageType) : 'UNKNOWN';
 
-    const siMatch = txt.match(/^\s*SI\s+(.+)$/m);
-    const siRemarks = siMatch ? siMatch[1].trim() : '';
+    const siLines = Array.from(txt.matchAll(/^\s*SI\s+(.+)$/gm))
+      .map((m) => m[1].trim())
+      .filter(Boolean);
+    const siRemarks = siLines.join(' | ');
 
-    const giMatch = txt.match(/^\s*GI\s+(.+)$/m);
-    const giSignature = giMatch ? giMatch[1].trim() : '';
+    const giLines = Array.from(txt.matchAll(/^\s*GI\s+(.+)$/gm))
+      .map((m) => m[1].trim())
+      .filter(Boolean);
+    const giSignature = giLines.join(' | ');
 
     const refMatch = txt.match(/^\s*\/(?!REG\b|SI\b|GI\b)([^\n\r]+)$/im);
     const reytMatch = txt.match(/^\s*REYT[\s/]?([^\n\r]+)$/im);
@@ -838,6 +883,21 @@ export class AviationSlotEngine {
       }
     }
 
+    if (slotData.startDate && /^\d{1,2}[A-Z]{3}$/i.test(slotData.startDate.trim())) {
+      if (!parseChronoDate(slotData.startDate, slotData.season)) {
+        violations.push(`INVALID_CALENDAR_DATE: Start date "${slotData.startDate}" is not a valid calendar date.`);
+      }
+    }
+    if (
+      slotData.endDate &&
+      slotData.endDate !== slotData.startDate &&
+      /^\d{1,2}[A-Z]{3}$/i.test(slotData.endDate.trim())
+    ) {
+      if (!parseChronoDate(slotData.endDate, slotData.season)) {
+        violations.push(`INVALID_CALENDAR_DATE: End date "${slotData.endDate}" is not a valid calendar date.`);
+      }
+    }
+
     const turnAround = this._calculateTurnaround(
       slotData.sta || '',
       slotData.std || '',
@@ -845,13 +905,17 @@ export class AviationSlotEngine {
     );
 
     if (slotData.sta && slotData.std) {
-      const acProfile = this.getMctForAircraft(slotData.acType || 'DEFAULT');
-      if (turnAround < acProfile.mct) {
-        violations.push(
-          `MCT_VIOLATION: Required ${acProfile.mct}m for ${slotData.acType || 'DEFAULT'}, Found ${turnAround}m`
-        );
+      if (turnAround < 0) {
+        risk = { level: 'CRITICAL', color: '#EF4444', label: 'Chronological Violation' };
+      } else {
+        const acProfile = this.getMctForAircraft(slotData.acType || 'DEFAULT');
+        if (turnAround < acProfile.mct) {
+          violations.push(
+            `MCT_VIOLATION: Required ${acProfile.mct}m for ${slotData.acType || 'DEFAULT'}, Found ${turnAround}m`
+          );
+        }
+        risk = this._evaluateRisk(turnAround, slotData.acType || 'DEFAULT', slotData.des || this.airportCode);
       }
-      risk = this._evaluateRisk(turnAround, slotData.acType || 'DEFAULT', slotData.des || this.airportCode);
     }
 
     if (!slotData.arrFlt && !slotData.depFlt) {
@@ -927,6 +991,17 @@ export class AviationSlotEngine {
         const err = this.validateTimeSyntax(seg.std);
         if (err) errors.push(`Flight ${seg.flightNo}: ${err}`);
       }
+      if (seg.startDate && /^\d{1,2}[A-Z]{3}$/i.test(seg.startDate.trim()) && !seg.startDateObj) {
+        errors.push(`Flight ${seg.flightNo}: Invalid Calendar Date "${seg.startDate}" does not exist.`);
+      }
+      if (
+        seg.endDate &&
+        seg.endDate !== seg.startDate &&
+        /^\d{1,2}[A-Z]{3}$/i.test(seg.endDate.trim()) &&
+        !seg.endDateObj
+      ) {
+        errors.push(`Flight ${seg.flightNo}: Invalid Calendar Date "${seg.endDate}" does not exist.`);
+      }
 
       const isSirQuery =
         (seg.msgType === 'SIR' || seg.actionCode === 'Q' || seg.actionCode === 'H') &&
@@ -969,12 +1044,49 @@ export class AviationSlotEngine {
     }
 
     // Split overnight turnaround check across consecutive arrival-only / departure-only lines
+    // Requires matching carrier, compatible aircraft/registration, and either +1 calendar day overnight
+    // or explicit same-aircraft linkage (identical tail registration or consecutive flight numbers).
+    const getFlightDigits = (flt: string): number | null => {
+      const m = (flt || '').trim().match(/(\d{1,4})$/);
+      return m ? parseInt(m[1], 10) : null;
+    };
     for (let i = 0; i < segments.length - 1; i++) {
       const arr = segments[i];
       const dep = segments[i + 1];
       const arrCarrier = getCarrierCode(arr.arrFlt || arr.depFlt || arr.flightNo);
       const depCarrier = getCarrierCode(dep.arrFlt || dep.depFlt || dep.flightNo);
       if (arrCarrier && arrCarrier === depCarrier && arr.sta && !arr.std && !dep.sta && dep.std) {
+        // Different known aircraft types cannot be the same physical airframe turnaround
+        if (
+          arr.acType &&
+          dep.acType &&
+          arr.acType !== 'UNKNOWN' &&
+          dep.acType !== 'UNKNOWN' &&
+          arr.acType !== dep.acType
+        ) {
+          continue;
+        }
+        // Different explicit tail registrations cannot be the same aircraft
+        if (arr.reg && dep.reg && arr.reg !== 'TBA' && dep.reg !== 'TBA' && arr.reg !== dep.reg) {
+          continue;
+        }
+
+        const sameReg = Boolean(arr.reg && arr.reg !== 'TBA' && arr.reg === dep.reg);
+        const arrNum = getFlightDigits(arr.arrFlt || arr.flightNo);
+        const depNum = getFlightDigits(dep.depFlt || dep.flightNo);
+        const isConsecutiveFlightPair = arrNum !== null && depNum !== null && Math.abs(depNum - arrNum) === 1;
+
+        let calendarDayGap: number | null = null;
+        if (arr.startDateObj && dep.startDateObj) {
+          calendarDayGap = Math.round((dep.startDateObj.getTime() - arr.startDateObj.getTime()) / 86400000);
+          // Only treat as split-overnight if day gap is +1, OR same-day with explicit aircraft/flight-pair linkage
+          if (calendarDayGap !== 1 && !(calendarDayGap === 0 && (sameReg || isConsecutiveFlightPair))) {
+            continue;
+          }
+        } else if (!sameReg && !isConsecutiveFlightPair) {
+          continue;
+        }
+
         const acType = arr.acType || dep.acType || 'DEFAULT';
         const requiredMct = this.getMctForAircraft(acType).mct;
         const staMin = cleanTime(arr.sta);
@@ -985,7 +1097,7 @@ export class AviationSlotEngine {
             const diffMs =
               dep.startDateObj.getTime() + stdMin * 60000 - (arr.startDateObj.getTime() + staMin * 60000);
             turnAround = Math.round(diffMs / 60000);
-            if (turnAround < 0) turnAround += 1440;
+            if (turnAround < 0) continue;
           } else {
             let dayDiff = 0;
             const arrDay = arr.daysOfOpRaw ? arr.daysOfOpRaw.indexOf('1') : -1;
@@ -1015,7 +1127,6 @@ export class AviationSlotEngine {
     const stdMin = parseInt(std.slice(0, 2), 10) * 60 + parseInt(std.slice(2), 10);
     let turnAround = stdMin - staMin;
     if (overMidnight > 0) turnAround += overMidnight * 1440;
-    else if (turnAround < 0) turnAround += 1440;
     return turnAround;
   }
 
@@ -1062,7 +1173,15 @@ export class AviationSlotEngine {
         year += 1;
       }
     }
-    return new Date(Date.UTC(year, monthMap[month], day));
+    const candidate = new Date(Date.UTC(year, monthMap[month], day));
+    if (
+      candidate.getUTCFullYear() !== year ||
+      candidate.getUTCMonth() !== monthMap[month] ||
+      candidate.getUTCDate() !== day
+    ) {
+      return null;
+    }
+    return candidate;
   }
 
   private _inferSeasonFromDate(dateStr: string): string {
@@ -1100,7 +1219,15 @@ export function parseChronoDate(dateStr: string, season = ''): Date | null {
           year += 1;
         }
       }
-      return new Date(Date.UTC(year, month, day));
+      const candidate = new Date(Date.UTC(year, month, day));
+      if (
+        candidate.getUTCFullYear() !== year ||
+        candidate.getUTCMonth() !== month ||
+        candidate.getUTCDate() !== day
+      ) {
+        return null;
+      }
+      return candidate;
     }
   }
   const parsed = Date.parse(dateStr);
@@ -1125,6 +1252,12 @@ export const SlotScheduleValidator = {
     if (data.startDate && data.endDate) {
       const start = parseChronoDate(data.startDate, data.season);
       const end = parseChronoDate(data.endDate, data.season);
+      if (!start && /^\d{1,2}[A-Z]{3}$/i.test(data.startDate.trim())) {
+        errors.push(`Invalid Calendar Date: "${data.startDate}" does not exist.`);
+      }
+      if (!end && data.endDate !== data.startDate && /^\d{1,2}[A-Z]{3}$/i.test(data.endDate.trim())) {
+        errors.push(`Invalid Calendar Date: "${data.endDate}" does not exist.`);
+      }
       if (start && end) {
         if ((start.getUTCMonth() === 10 || start.getUTCMonth() === 11) && end.getUTCMonth() <= 2) {
           end.setUTCFullYear(start.getUTCFullYear() + 1);

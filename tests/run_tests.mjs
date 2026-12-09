@@ -229,4 +229,118 @@ const engine = new AviationSlotEngine({
   passed++;
 }
 
-console.log(`ALL_SYNTHETIC_UNIT_TESTS_PASSED (${passed}/12 suites)`);
+// 13. Modern Fleet Lookup (32N, 7M8, E90, AT7, CR9, 223) without falling back to DEFAULT
+{
+  const a320neo = engine.getMctForAircraft('32N');
+  const max8 = engine.getMctForAircraft('7M8');
+  const e190 = engine.getMctForAircraft('E90');
+  const atr72 = engine.getMctForAircraft('AT7');
+  const a220 = engine.getMctForAircraft('223');
+  assert(a320neo.acn === 41 && a320neo.mct === 40, 'Suite 13: 32N exact catalog match');
+  assert(max8.acn === 44 && max8.wingspan === 35.9, 'Suite 13: 7M8 exact catalog match');
+  assert(e190.category === 'Regional' && e190.mct === 35, 'Suite 13: E90 regional profile');
+  assert(atr72.mct === 25 && atr72.wingspan === 27.05, 'Suite 13: AT7 turboprop profile');
+  assert(a220.mct === 35 && a220.acn === 33, 'Suite 13: A220-300 profile');
+  passed++;
+}
+
+// 14. Impossible Calendar Date Rejection (e.g. 31FEB must NOT silently roll over to 03MAR)
+{
+  const badDateMsg = [
+    'SCR',
+    'W26',
+    '15OCT',
+    'AAA',
+    'NXX401 XX402 31FEB10MAR 1234567 180320 LHR0800 0910LHR JJ',
+  ].join('\n');
+  const head = engine.parse(badDateMsg);
+  const val = engine.validate(head);
+  const batch = engine.parseMessage(badDateMsg);
+  const sched = SlotScheduleValidator.validate(head);
+  assert(head.startDateObj === null, 'Suite 14: 31FEB startDateObj is null');
+  assert(val.violations.some((v) => v.includes('INVALID_CALENDAR_DATE')), 'Suite 14: validate() catches 31FEB');
+  assert(batch.validation.some((e) => e.includes('Invalid Calendar Date')), 'Suite 14: parseMessage() catches 31FEB');
+  assert(!sched.isValid && sched.errors.some((e) => e.includes('Invalid Calendar Date')), 'Suite 14: SlotScheduleValidator catches 31FEB');
+  passed++;
+}
+
+// 15. Missing Over-Midnight Indicator reports negative turnaround & CRITICAL risk (never fake +75m)
+{
+  const badOm = 'SCR\nW26\n15OCT\nAAA\nNXX303 XX304 01NOV20MAR 1234567 180320 FRA2330 0045FRA JJ';
+  const head = engine.parse(badOm);
+  const val = engine.validate(head);
+  assert(!val.isValid, 'Suite 15: invalid chronology');
+  assert(val.turnAround < 0, 'Suite 15: turnaround is negative without +1', String(val.turnAround));
+  assert(val.risk && val.risk.level === 'CRITICAL', 'Suite 15: CRITICAL risk level');
+  assert(val.violations.some((v) => v.includes('CHRONOLOGICAL_ERROR')), 'Suite 15: CHRONOLOGICAL_ERROR emitted');
+  passed++;
+}
+
+// 16. Multi-Line SI Remarks & Space-Padded Days-of-Op Mask ("1 3 5  ")
+{
+  const spacedMsg = [
+    'SCR',
+    'W26',
+    '15OCT',
+    'AAA',
+    'NXX801 XX802 25OCT27MAR 1 3 5   18032N LHR0800 0910LHR JJ',
+    'SI FIRST REMARK LINE',
+    'SI SECOND REMARK LINE',
+    'GI BRGDS SLOT DESK',
+  ].join('\n');
+  const head = engine.parse(spacedMsg);
+  const batch = engine.parseMessage(spacedMsg);
+  assert(batch.totalSegments === 1, 'Suite 16: 1 movement parsed');
+  assert(head.daysOfOpRaw === '1030500', 'Suite 16: space-padded days normalized', head.daysOfOpRaw);
+  assert(head.daysOfOp.join(',') === 'Mon,Wed,Fri', 'Suite 16: Mon/Wed/Fri extracted');
+  assert(head.acType === '32N', 'Suite 16: 32N aircraft extracted');
+  assert(head.siRemarks === 'FIRST REMARK LINE | SECOND REMARK LINE', 'Suite 16: multi-line SI preserved', head.siRemarks);
+  assert(batch.validation.length === 0, 'Suite 16: zero errors');
+  passed++;
+}
+
+// 17. Prevent False-Positive Split Overnight on Two Different Same-Carrier Aircraft on Same Day
+{
+  const unrelatedSameDay = [
+    'SCR',
+    'W26',
+    '15OCT',
+    'AAA',
+    'NXX101 10DEC10DEC 0003000 180320 LHR1000 J',
+    'NXX850 10DEC10DEC 0003000 300333 1015FRA J',
+  ].join('\n');
+  const batchDiffAc = engine.parseMessage(unrelatedSameDay);
+  assert(batchDiffAc.validation.length === 0, 'Suite 17a: different aircraft types do not false-positive', batchDiffAc.validation.join('; '));
+
+  const unrelatedSameType = [
+    'SCR',
+    'W26',
+    '15OCT',
+    'AAA',
+    'NXX101 10DEC10DEC 0003000 180320 LHR1000 J',
+    'NXX850 10DEC10DEC 0003000 180320 1015FRA J',
+  ].join('\n');
+  const batchUnlinked = engine.parseMessage(unrelatedSameType);
+  assert(batchUnlinked.validation.length === 0, 'Suite 17b: non-consecutive same-day flights do not false-positive', batchUnlinked.validation.join('; '));
+  passed++;
+}
+
+// 18. Same-Day Consecutive Flight Pair STILL Catches Genuine Short Turnaround Violation
+{
+  const linkedShortTurn = [
+    'SCR',
+    'W26',
+    '15OCT',
+    'AAA',
+    'NXX901 10DEC10DEC 0003000 180320 LHR1000 J',
+    'NXX902 10DEC10DEC 0003000 180320 1020LHR J',
+  ].join('\n');
+  const batchLinked = engine.parseMessage(linkedShortTurn);
+  assert(
+    batchLinked.validation.some((e) => e.includes('Split Overnight') && e.includes('20m')),
+    'Suite 18: consecutive flight pair catches 20m < 40m MCT'
+  );
+  passed++;
+}
+
+console.log(`ALL_SYNTHETIC_UNIT_TESTS_PASSED (${passed}/18 suites)`);
