@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aviation Slot Telex Parser SDK — Interactive Developer Playground</title>
+  <style>
+    :root {
+      --bg: #070e1c;
+      --card: #0f1a2e;
+      --border: #1e3152;
+      --accent: #38bdf8;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #f43f5e;
+      --txt: #f1f5f9;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--txt);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1320px; margin: 0 auto; padding: 24px 16px 48px; }
+    .banner {
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+      font-size: 12.5px;
+      margin-bottom: 18px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    h1 { font-size: 21px; margin: 0; color: #fff; }
+    .sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    button {
+      background: #162642;
+      color: var(--txt);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    button:hover { border-color: var(--accent); background: #1c3156; }
+    button.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    .grid { display: grid; grid-template-columns: 1fr 1.25fr; gap: 16px; }
+    @media (max-width: 920px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .card h2 { margin: 0 0 10px; font-size: 14px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.5px; }
+    textarea {
+      width: 100%;
+      min-height: 250px;
+      background: #050b16;
+      color: #e2e8f0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      resize: vertical;
+    }
+    .cfg {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .cfg label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+    .cfg input {
+      width: 100%;
+      background: #050b16;
+      color: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-family: monospace;
+      font-size: 12px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 12px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); font-family: monospace; }
+    th { color: var(--muted); font-family: sans-serif; font-size: 11.5px; }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .ok { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.4); }
+    .err { background: rgba(244, 63, 94, 0.18); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.45); }
+    pre {
+      margin: 0;
+      max-height: 300px;
+      overflow: auto;
+      background: #050b16;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 12px;
+      color: #bae6fd;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="banner">
+      <strong>LEGAL &amp; SAFETY NOTICE:</strong> Open-source clean-room developer library (MIT License). Contains <strong>100% synthetic fictional examples</strong>. Not affiliated with or endorsed by IATA, ICAO, or any aviation authority, and not certified for live safety-critical dispatch.
+    </div>
+
+    <header>
+      <div>
+        <h1>Aviation Slot Telex Parser SDK — Live Developer Playground</h1>
+        <div class="sub">Zero-dependency TypeScript/JavaScript parser &amp; validator for SCR, SMA, SIR, SAQ, SHL, SAL &amp; GCR telexes</div>
+      </div>
+      <span id="msgBadge" class="pill ok">READY</span>
+    </header>
+
+    <div class="presets">
+      <button type="button" onclick="loadSample('scr')">1. SCR Turnaround + Over-Midnight (+1)</button>
+      <button type="button" onclick="loadSample('gcr')">2. GCR Business Aviation (Tail Reg)</button>
+      <button type="button" onclick="loadSample('sir')">3. SIR Slot Holding Query</button>
+      <button type="button" onclick="loadSample('shl')">4. SHL Historical Baseline</button>
+      <button type="button" onclick="loadSample('violation')">5. MCT &amp; PCN Overload Detection</button>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Raw Coordination Telex Input</h2>
+        <textarea id="telexInput" spellcheck="false"></textarea>
+        <div class="cfg">
+          <div>
+            <label>Runway PCN / PCR (Optional)</label>
+            <input id="cfgPcn" type="text" value="80/F/B/W/T" />
+          </div>
+          <div>
+            <label>Runway Length m (Optional)</label>
+            <input id="cfgLen" type="number" value="3200" />
+          </div>
+          <div>
+            <label>Max Apron Span m (Optional)</label>
+            <input id="cfgSpan" type="number" value="65" />
+          </div>
+        </div>
+        <div style="margin-top: 12px;">
+          <button type="button" class="primary" onclick="runParse()">Parse &amp; Validate Telex</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Parsed Movements &amp; Validation Output</h2>
+        <div id="validationBox" style="margin-bottom: 10px;"></div>
+        <div style="overflow-x: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Act</th>
+                <th>Arr / Dep</th>
+                <th>Dates</th>
+                <th>Days</th>
+                <th>Seats/A/C</th>
+                <th>Route &amp; UTC</th>
+                <th>Svc</th>
+              </tr>
+            </thead>
+            <tbody id="movementsBody"></tbody>
+          </table>
+        </div>
+        <h2>Structured JSON Output</h2>
+        <pre id="jsonOutput"></pre>
+      </div>
+    </div>
+  </div>
+
+  <script src="./slot-telex-sdk.browser.js"></script>
+  <script>
+    const SAMPLES = {
+      scr: [
+        'SCR',
+        '/REF-W26-DEMO-001',
+        'W26',
+        '15OCT',
+        'AAA',
+        'NXX101 XX102 25OCT27MAR 1234567 180320 LHR0815 0925LHR JJ',
+        'NXX205 XX206 25OCT27MAR 0000507 290333 FRA2310 01151FRA JJ',
+        'SI DEMO SYNTHETIC SCHEDULE REQUEST',
+        'GI BRGDS SAMPLE AIRLINE SLOT DESK'
+      ].join('\n'),
+      gcr: [
+        'GCR',
+        'W26',
+        '18NOV',
+        'AAA',
+        'NN900ZZ N900ZZ 10DEC10DEC 0003000 000G65 LBG1000 1430LBG DD',
+        'NG-DEMO G-DEMO 12DEC12DEC 0000060 000CL6 ZRH0900 1215ZRH DD',
+        'SI DEMO BUSINESS AVIATION APRON REQUEST',
+        'GI BRGDS DEMO FBO DISPATCH'
+      ].join('\n'),
+      sir: [
+        'SIR',
+        'W26',
+        '20NOV',
+        'AAA',
+        'QXX 25OCT27MAR',
+        'SI REQUEST FULL SEASONAL SLOT HOLDING LIST',
+        'GI BRGDS SCHEDULE PLANNING'
+      ].join('\n'),
+      shl: [
+        'SHL',
+        'S26',
+        '12JAN',
+        'AAA',
+        'HXX401 XX402 29MAR24OCT 1234567 186321 AMS0700 0810AMS JJ',
+        'GI COORDINATOR HISTORICAL BASELINE'
+      ].join('\n'),
+      violation: [
+        'SCR',
+        'W26',
+        '15OCT',
+        'AAA',
+        'NZZ901 ZZ902 01DEC20DEC 1000500 510388 JFK1100 1130JFK JJ',
+        'SI INTENTIONAL MCT + A380 WINGSPAN + PCN TEST CASE'
+      ].join('\n')
+    };
+
+    function loadSample(key) {
+      document.getElementById('telexInput').value = SAMPLES[key] || SAMPLES.scr;
+      runParse();
+    }
+
+    function runParse() {
+      const raw = document.getElementById('telexInput').value;
+      const pcnRaw = document.getElementById('cfgPcn').value.trim() || undefined;
+      const length = Number(document.getElementById('cfgLen').value) || undefined;
+      const maxCommercialApronSpan = Number(document.getElementById('cfgSpan').value) || undefined;
+
+      const engine = new SlotTelexSDK.AviationSlotEngine({
+        airportCode: 'AAA',
+        runwayProfile: { pcnRaw, length, width: 45, maxCommercialApronSpan }
+      });
+
+      const head = engine.parse(raw);
+      const batch = engine.parseMessage(raw);
+      const info = SlotTelexSDK.getSlotMessageTypeInfo(head.msgType);
+
+      const badge = document.getElementById('msgBadge');
+      badge.textContent = head.msgType + ' • ' + info.nameEn + ' (' + info.airportLevel + ')';
+
+      const tbody = document.getElementById('movementsBody');
+      tbody.innerHTML = '';
+      for (const seg of batch.data) {
+        const tr = document.createElement('tr');
+        const om = seg.overMidnightIndicator ? ' (+' + seg.overMidnightIndicator + ')' : '';
+        const route = [
+          seg.org ? seg.org + ' ' + seg.sta : '',
+          seg.std ? seg.std + om + ' ' + seg.des : ''
+        ].filter(Boolean).join(' → ') || '(Query)';
+        tr.innerHTML =
+          '<td><strong>' + (seg.actionCode || '-') + '</strong></td>' +
+          '<td>' + seg.flightNo + (seg.reg && seg.reg !== 'TBA' ? ' [' + seg.reg + ']' : '') + '</td>' +
+          '<td>' + seg.startDate + (seg.endDate && seg.endDate !== seg.startDate ? '–' + seg.endDate : '') + '</td>' +
+          '<td>' + (seg.daysOfOpRaw || '-') + '</td>' +
+          '<td>' + (seg.pax ? seg.pax + '/' : '') + (seg.acType || '-') + '</td>' +
+          '<td>' + route + '</td>' +
+          '<td>' + (seg.arrSvc || '') + (seg.depSvc || '') + '</td>';
+        tbody.appendChild(tr);
+      }
+
+      const vbox = document.getElementById('validationBox');
+      if (batch.validation.length === 0) {
+        vbox.innerHTML = '<span class="pill ok">✓ VALID — 0 Schedule / Infrastructure Violations (' + batch.totalSegments + ' movement lines)</span>';
+      } else {
+        vbox.innerHTML = batch.validation.map(e => '<div class="pill err" style="display:block;margin-bottom:4px;">⛔ ' + e + '</div>').join('');
+      }
+
+      document.getElementById('jsonOutput').textContent = JSON.stringify({
+        header: {
+          msgType: head.msgType,
+          season: head.season,
+          referenceId: head.messageRefId || null,
+          siRemarks: head.siRemarks || null,
+          giSignature: head.giSignature || null
+        },
+        totalSegments: batch.totalSegments,
+        validationErrors: batch.validation,
+        segments: batch.data
+      }, null, 2);
+    }
+
+    loadSample('scr');
+  </script>
+</body>
+</html>

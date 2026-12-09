@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Environment variables & secrets (NEVER COMMIT)
+.env
+.env.*
+*.key
+*.pem
+*secret*
+*credentials*
+
+# Operational / Office documents guard (prevents accidental upload of real schedules or manuals)
+*.xlsx
+*.xls
+*.csv
+*.pdf
+*.doc
+*.docx
+*private*
+*internal*
+
+# OS & Editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,53 @@
+{
+  "name": "aviation-slot-telex-sdk",
+  "version": "1.0.0",
+  "description": "Zero-dependency clean-room TypeScript/JavaScript parser, validator, and formatter for aviation airport slot & schedule coordination telexes (SCR, SMA, SIR, SAQ, SHL, SAL, GCR).",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/slot-telex-sdk.cjs",
+  "module": "./dist/slot-telex-sdk.mjs",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/slot-telex-sdk.mjs",
+      "require": "./dist/slot-telex-sdk.cjs"
+    }
+  },
+  "bin": {
+    "slot-telex": "./bin/slot-telex.mjs"
+  },
+  "files": [
+    "dist",
+    "src",
+    "bin",
+    "demo",
+    "examples",
+    "LICENSE",
+    "NOTICE_AND_DISCLAIMER.md",
+    "SECURITY.md",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node ./scripts/build.mjs",
+    "test": "node ./tests/run_tests.mjs && node ./tests/security_sanitization_audit.mjs",
+    "audit:clean": "node ./tests/security_sanitization_audit.mjs"
+  },
+  "keywords": [
+    "aviation",
+    "airport-slots",
+    "slot-coordination",
+    "scr-parser",
+    "gcr-parser",
+    "shl-parser",
+    "Flight-Schedule",
+    "aerodrome",
+    "acn-pcn",
+    "typescript"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}
